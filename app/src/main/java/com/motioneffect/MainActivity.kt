@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.motioneffect.core.model.*
+import com.motioneffect.data.project.ProjectInterchange
 
 private val Bg = Color(0xFF090B10)
 private val Panel = Color(0xFF151922)
@@ -34,6 +36,33 @@ private val Panel2 = Color(0xFF202838)
 private val Accent = Color(0xFF9B8CFF)
 
 private data class ImportedMedia(val uri: Uri, val name: String, val kind: String)
+
+
+private fun buildEditorProject(name: String, media: List<ImportedMedia>): EditorProject {
+    val groups = media.groupBy { item ->
+        when (item.kind) {
+            "Video" -> TrackType.VIDEO
+            "Image" -> TrackType.IMAGE
+            "Audio" -> TrackType.AUDIO
+            else -> TrackType.OVERLAY
+        }
+    }
+    val tracks = groups.map { (type, items) ->
+        Track(
+            name = type.name.lowercase().replaceFirstChar { it.uppercase() },
+            type = type,
+            clips = items.mapIndexed { index, item ->
+                Clip(
+                    sourceUri = item.uri.toString(),
+                    displayName = item.name,
+                    startMs = index * 3000L,
+                    durationMs = 3000L
+                )
+            }
+        )
+    }
+    return EditorProject(name = name, tracks = tracks, durationMs = (media.size * 3000L))
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +80,45 @@ fun MotionEffectApp() {
     var createdProject by remember { mutableStateOf<String?>(null) }
     var pendingKind by remember { mutableStateOf("Media") }
     var importedMedia by remember { mutableStateOf(listOf<ImportedMedia>()) }
+    var exportPayload by remember { mutableStateOf<String?>(null) }
+
+    val exportProjectLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null && exportPayload != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(exportPayload!!) }
+            } catch (error: Exception) {
+                android.widget.Toast.makeText(context, "Export failed: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        exportPayload = null
+    }
+
+    val importProjectLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Cannot read selected project file")
+                val project = ProjectInterchange.decode(json)
+                projectName = project.name
+                createdProject = project.name
+                importedMedia = project.tracks.flatMap { track ->
+                    track.clips.mapNotNull { clip ->
+                        clip.sourceUri?.let { source ->
+                            val kind = when (track.type) {
+                                TrackType.VIDEO -> "Video"
+                                TrackType.IMAGE -> "Image"
+                                TrackType.AUDIO -> "Audio"
+                                else -> "Media"
+                            }
+                            ImportedMedia(Uri.parse(source), clip.displayName, kind)
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                android.widget.Toast.makeText(context, "Import failed: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 
     val mediaPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -73,6 +141,16 @@ fun MotionEffectApp() {
                     projectName = createdProject!!,
                     media = importedMedia,
                     onBack = { createdProject = null },
+                    onExport = {
+                        try {
+                            exportPayload = ProjectInterchange.encode(buildEditorProject(createdProject!!, importedMedia))
+                            val safeName = createdProject!!.replace(Regex("[^a-zA-Z0-9-_]"), "-")
+                            exportProjectLauncher.launch("$safeName.meproject")
+                        } catch (error: Exception) {
+                            android.widget.Toast.makeText(context, "Export failed: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    onImportProject = { importProjectLauncher.launch(arrayOf("application/json", "application/octet-stream")) },
                     onImport = { kind ->
                         pendingKind = kind
                         val mimeTypes = when (kind) {
@@ -153,6 +231,8 @@ private fun EditorWorkspace(
     projectName: String,
     media: List<ImportedMedia>,
     onBack: () -> Unit,
+    onExport: () -> Unit,
+    onImportProject: () -> Unit,
     onImport: (String) -> Unit
 ) {
     var playing by remember { mutableStateOf(false) }
@@ -163,7 +243,8 @@ private fun EditorWorkspace(
                 Text(projectName, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1)
                 Text("1080 × 1920  •  30 FPS", color = Color.Gray, fontSize = 10.sp)
             }
-            TextButton(onClick = {}) { Text("Export", color = Accent) }
+            TextButton(onClick = onImportProject) { Text("Open", color = Color.LightGray) }
+            TextButton(onClick = onExport) { Text("Export", color = Accent) }
         }
         Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 24.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
             Surface(Modifier.fillMaxHeight().aspectRatio(9f / 16f), color = Color(0xFF111722), shape = RoundedCornerShape(12.dp)) {
