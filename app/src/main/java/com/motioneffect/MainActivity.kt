@@ -5,9 +5,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -87,7 +90,7 @@ fun MotionEffectApp() {
 private fun EditorWorkspace(projectName: String, onBack: () -> Unit) {
     var layers by remember { mutableStateOf(listOf<String>()) }
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = onBack) { Icon(Icons.Default.Add, "Back", tint = Color.White) }; Text(projectName, color = Color.White, fontWeight = FontWeight.Bold) }
+        Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, "Back", tint = Color.White) }; Text(projectName, color = Color.White, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.weight(1f))
         Box(Modifier.fillMaxWidth().weight(3f).background(Panel, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.PlayArrow, null, tint = Accent, modifier = Modifier.size(40.dp)); Text("Preview", color = Color.White); Text("Canvas  •  1080 × 1920", color = Color.Gray, fontSize = 11.sp) } }
         Spacer(Modifier.height(16.dp))
