@@ -32,9 +32,12 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MotionEffectApp() {
     var selectedTab by remember { mutableStateOf("Projects") }
+    var showCreate by remember { mutableStateOf(false) }
+    var projectName by remember { mutableStateOf("My first project") }
+    var createdProject by remember { mutableStateOf<String?>(null) }
     MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = Panel)) {
         Surface(Modifier.fillMaxSize(), color = Bg) {
-            Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
+            if (createdProject == null) Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 20.dp)) {
                 Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 24.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
                         Text("MOTION EFFECT", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
@@ -52,7 +55,7 @@ fun MotionEffectApp() {
                     }
                 }
                 Spacer(Modifier.height(20.dp))
-                Button(onClick = { selectedTab = "New project" }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) {
+                Button(onClick = { showCreate = true }, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp)) {
                     Icon(Icons.Default.Add, null); Spacer(Modifier.width(8.dp)); Text("New project")
                 }
                 Spacer(Modifier.height(28.dp))
@@ -74,6 +77,24 @@ fun MotionEffectApp() {
                     }
                 }
             }
+            else EditorWorkspace(projectName = createdProject!!, onBack = { createdProject = null })
+            if (showCreate) AlertDialog(onDismissRequest = { showCreate = false }, title = { Text("New project") }, text = { OutlinedTextField(value = projectName, onValueChange = { projectName = it }, label = { Text("Project name") }) }, confirmButton = { TextButton(onClick = { if (projectName.isNotBlank()) { createdProject = projectName.trim(); showCreate = false } }) { Text("Create") } }, dismissButton = { TextButton(onClick = { showCreate = false }) { Text("Cancel") } }, containerColor = Panel)
         }
+    }
+}
+
+@Composable
+private fun EditorWorkspace(projectName: String, onBack: () -> Unit) {
+    var layers by remember { mutableStateOf(listOf<String>()) }
+    Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onClick = onBack) { Icon(Icons.Default.Add, "Back", tint = Color.White) }; Text(projectName, color = Color.White, fontWeight = FontWeight.Bold) }
+        Spacer(Modifier.weight(1f))
+        Box(Modifier.fillMaxWidth().weight(3f).background(Panel, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { Icon(Icons.Default.PlayArrow, null, tint = Accent, modifier = Modifier.size(40.dp)); Text("Preview", color = Color.White); Text("Canvas  •  1080 × 1920", color = Color.Gray, fontSize = 11.sp) } }
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("TIMELINE", color = Color.White, fontWeight = FontWeight.Bold); Text("${layers.size} layers", color = Color.Gray, fontSize = 12.sp) }
+        Spacer(Modifier.height(8.dp))
+        if (layers.isEmpty()) Text("Belum ada layer. Tambahkan elemen untuk mulai.", color = Color.Gray, fontSize = 12.sp, modifier = Modifier.padding(vertical = 20.dp))
+        layers.forEach { layer -> Surface(Modifier.fillMaxWidth().padding(vertical = 3.dp), color = Panel, shape = RoundedCornerShape(9.dp)) { Text(layer, color = Color.White, modifier = Modifier.padding(12.dp)) } }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("Video", "Image", "Text", "Audio", "Shape").forEach { item -> FilledTonalButton(onClick = { layers = layers + item + " ${layers.size + 1}" }) { Icon(Icons.Default.Add, null); Text(item) } } }
     }
 }
