@@ -45,7 +45,7 @@ class MediaEngine(context: Context) {
         val activeTransformer = Transformer.Builder(appContext)
             .addListener(object : Transformer.Listener {
                 override fun onCompleted(composition: androidx.media3.transformer.Composition, exportResult: ExportResult) {
-                    if (transformer === activeTransformer) transformer = null
+                    transformer = null
                     onCompleted(exportResult)
                 }
 
