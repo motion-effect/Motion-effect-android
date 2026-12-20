@@ -81,6 +81,14 @@ fun MotionEffectApp() {
     var pendingKind by remember { mutableStateOf("Media") }
     var importedMedia by remember { mutableStateOf(listOf<ImportedMedia>()) }
     var exportPayload by remember { mutableStateOf<String?>(null) }
+    var availableUpdate by remember { mutableStateOf<MotionEffectUpdate?>(null) }
+    val installedVersion = remember {
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1.0"
+    }
+
+    LaunchedEffect(Unit) {
+        availableUpdate = UpdateChecker.check(installedVersion)
+    }
 
     val exportProjectLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null && exportPayload != null) {
@@ -161,6 +169,29 @@ fun MotionEffectApp() {
                         }
                         mediaPicker.launch(mimeTypes)
                     }
+                )
+            }
+            availableUpdate?.let { update ->
+                AlertDialog(
+                    onDismissRequest = { availableUpdate = null },
+                    title = { Text("Update tersedia · v${update.version}", color = Color.White) },
+                    text = {
+                        Column {
+                            Text("Versi baru Motion Effect sudah tersedia.", color = Color.White)
+                            Spacer(Modifier.height(10.dp))
+                            Text(update.notes, color = Color.LightGray)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            availableUpdate = null
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.downloadUrl)))
+                        }) { Text("Download update", color = Accent) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { availableUpdate = null }) { Text("Nanti", color = Color.LightGray) }
+                    },
+                    containerColor = Panel
                 )
             }
             if (showCreate) {
