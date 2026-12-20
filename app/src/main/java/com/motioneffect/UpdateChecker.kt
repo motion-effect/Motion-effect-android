@@ -14,51 +14,39 @@ data class MotionEffectUpdate(
 )
 
 object UpdateChecker {
-    private const val RELEASE_API =
-        "https://api.github.com/repos/motion-effect/Motion-effect-android/releases/latest"
+    private const val UPDATE_MANIFEST =
+        "https://motion-effect.github.io/latest.json"
 
     suspend fun check(currentVersion: String): MotionEffectUpdate? = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
         try {
-            connection = (URL(RELEASE_API).openConnection() as HttpURLConnection).apply {
+            connection = (URL(UPDATE_MANIFEST).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10000
                 readTimeout = 10000
-                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", "Motion-Effect-Android")
             }
 
             if (connection.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
 
             val json = connection.inputStream.bufferedReader().use { it.readText() }
-            val release = JSONObject(json)
-            if (release.optBoolean("draft", false) || release.optBoolean("prerelease", false)) {
-                return@withContext null
-            }
+            val manifest = JSONObject(json)
+            if (!manifest.optBoolean("available", false)) return@withContext null
 
-            val tag = release.optString("tag_name").removePrefix("v").removePrefix("V")
+            val tag = manifest.optString("version")
             if (tag.isBlank() || compareVersions(tag, currentVersion) <= 0) return@withContext null
 
-            val assets = release.optJSONArray("assets") ?: return@withContext null
-            var apkUrl: String? = null
-            for (index in 0 until assets.length()) {
-                val asset = assets.optJSONObject(index) ?: continue
-                val name = asset.optString("name")
-                if (name.endsWith(".apk", ignoreCase = true)) {
-                    apkUrl = asset.optString("browser_download_url").takeIf { it.startsWith("https://") }
-                    if (apkUrl != null) break
-                }
-            }
+            val download = manifest.optString("apkUrl")
+                .takeIf { it.startsWith("https://") } ?: return@withContext null
 
-            val download = apkUrl ?: return@withContext null
             MotionEffectUpdate(
                 version = tag,
                 downloadUrl = download,
-                releaseUrl = release.optString(
-                    "html_url",
-                    "https://github.com/motion-effect/Motion-effect-android/releases"
-                ),
-                notes = release.optString("body").ifBlank { "Pembaruan dan penyempurnaan Motion Effect." }
+                releaseUrl = download,
+                notes = manifest.optString("notes").ifBlank {
+                    "Pembaruan dan penyempurnaan Motion Effect."
+                }
             )
         } catch (_: Exception) {
             null
