@@ -38,7 +38,13 @@ object UpdateChecker {
             if (tag.isBlank() || compareVersions(tag, currentVersion) <= 0) return@withContext null
 
             val download = manifest.optString("apkUrl")
-                .takeIf { it.startsWith("https://") } ?: return@withContext null
+            val downloadUri = android.net.Uri.parse(download)
+            if (downloadUri.scheme != "https" ||
+                downloadUri.host != "github.com" ||
+                !downloadUri.path.orEmpty().startsWith(
+                    "/motion-effect/Motion-effect-android/releases/download/"
+                )
+            ) return@withContext null
 
             MotionEffectUpdate(
                 version = tag,
